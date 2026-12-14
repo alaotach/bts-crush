@@ -71,8 +71,8 @@ export const cast = ALL_MEMBERS.map((asset, i) => ({
   crop: crops[asset.id],
   frame: frames[i],
 }));
-export const backdrop = require('../../assets/bg.png');
-export const motion = { idle: 2100, swap: 145, pop: 240, fall: 245 };
+export const backdrop = require('../../assets/places/lake.jpg');
+export const motion = { idle: 3300, swap: 145, pop: 240, fall: 245 };
 export const voices: Partial<Record<BTSMember, number>> = {};
 export const tracks = {
   menu: require('../../assets/audio/menu.mp3'),

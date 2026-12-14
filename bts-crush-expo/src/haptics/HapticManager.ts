@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 
 /**
  * HapticManager — centralized haptic feedback system.
- * 
+ *
  * All haptic calls go through here so they can be globally
  * toggled via settings without changing game code.
  */
@@ -47,54 +47,15 @@ export class HapticManager {
   trigger(type: HapticType): void {
     if (!this.enabled) return;
 
-    switch (type) {
-      case 'lightTap':
-      case 'tileSelect':
-      case 'menuTap':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        break;
-
-      case 'mediumTap':
-      case 'tileSwap':
-      case 'match':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        break;
-
-      case 'heavyImpact':
-      case 'specialActivate':
-      case 'cascade':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        break;
-
-      case 'specialCreate':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        break;
-
-      case 'invalidSwap':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        break;
-
-      case 'combo':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        break;
-
-      case 'victory':
-        // Sequence of haptics for victory feel
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setTimeout(() => {
-          if (this.enabled) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        }, 200);
-        setTimeout(() => {
-          if (this.enabled) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }, 400);
-        break;
-
-      case 'failure':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setTimeout(() => {
-          if (this.enabled) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        }, 300);
-        break;
-    }
+    // Keep even long cascades quiet. Unsupported haptics must never stop a turn.
+    const feedback =
+      type === 'victory' || type === 'specialCreate'
+        ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+        : Haptics.impactAsync(
+            type === 'specialActivate' || type === 'heavyImpact'
+              ? Haptics.ImpactFeedbackStyle.Medium
+              : Haptics.ImpactFeedbackStyle.Light,
+          );
+    void feedback.catch(() => {});
   }
 }

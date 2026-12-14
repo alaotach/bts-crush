@@ -63,7 +63,21 @@ export function stageFor(level: number): Stage {
   ];
   const goals = sets[level - 1];
   const count = goals.find((g) => g.kind === 'lights')?.target ?? 0;
-  const marks = Array.from({ length: count }, (_, i) => (i * 11 + level * 3) % (size * size));
+  // Stage lights form little constellations. Keep the early ones close to the centre.
+  const patterns: Record<number, number[]> = {
+    3: [14, 15, 20, 21],
+    8: [8, 9, 14, 15, 20, 21],
+    11: [10, 16, 18, 22, 26, 30, 32, 38],
+    15: [15, 16, 23, 25, 32, 33],
+    18: [9, 11, 16, 18, 30, 32, 37, 39],
+    22: [9, 11, 15, 17, 19, 22, 26, 30, 32, 38],
+    25: [10, 17, 22, 23, 25, 26, 31, 38],
+    28: [8, 9, 11, 12, 16, 18, 30, 32, 36, 37, 39, 40],
+    32: [10, 16, 17, 18, 21, 22, 26, 27, 30, 32],
+    35: [8, 9, 11, 12, 14, 17, 20, 22, 26, 30, 32, 38],
+  };
+  const marks = patterns[level] ?? [];
+  if (marks.length !== count) throw Error('Light pattern does not match goal');
   return {
     level,
     goals,
@@ -85,3 +99,15 @@ export type TourEvent = {
 export function activeEvents(events: TourEvent[], now = Date.now()) {
   return events.filter((event) => event.opens <= now && now < event.closes);
 }
+
+// Practice has no win or loss condition and keeps campaign rewards separate.
+export const freeStage: Stage = {
+  level: 0,
+  endless: true,
+  size: 7,
+  members: [0, 1, 2, 3, 4, 5, 6],
+  moves: 1,
+  marks: [],
+  goals: [],
+  par: 0,
+};

@@ -1,13 +1,15 @@
+import type { Run } from '../encore/engine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
  * SaveManager — persistent game data using AsyncStorage.
- * 
+ *
  * Handles saving/loading of all progression, settings, stats,
  * and collection data.
  */
 
 export interface GameSettings {
+  homeScene?: number;
   musicEnabled: boolean;
   musicVolume: number;
   sfxEnabled: boolean;
@@ -52,7 +54,10 @@ export interface AchievementData {
   };
 }
 
+export type Checkpoint = { run: Run; previous?: Run; usedUndo: boolean };
 export interface SaveData {
+  boards?: Record<number, Checkpoint>;
+  lastBoard?: number;
   currentLevel: number;
   unlockedLevels: number[];
   levelStars: LevelStars;
@@ -71,9 +76,9 @@ const SAVE_KEY = '@bts_crush_save';
 
 const DEFAULT_SETTINGS: GameSettings = {
   musicEnabled: true,
-  musicVolume: 0.7,
+  musicVolume: 0.45,
   sfxEnabled: true,
-  sfxVolume: 1.0,
+  sfxVolume: 0.6,
   voiceVolume: 0.6,
   hapticsEnabled: true,
   reducedMotion: false,
@@ -111,6 +116,9 @@ export class SaveManager {
   private static instance: SaveManager;
   private data: SaveData;
   private loaded: boolean = false;
+  private writes = Promise.resolve();
+  private blocked = false;
+  onError?: () => void;
 
   private constructor() {
     this.data = getDefaultSave();
@@ -132,22 +140,37 @@ export class SaveManager {
           ...getDefaultSave(),
           ...parsed,
           settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
-          stats: { ...DEFAULT_STATS, ...(parsed.stats || {}) },
+          stats: {
+            ...DEFAULT_STATS,
+            ...(parsed.stats || {}),
+            memberUsage: parsed.stats?.memberUsage || {},
+          },
+          levelStars: parsed.levelStars || {},
+          achievements: parsed.achievements || {},
+          unlockedLevels: Array.isArray(parsed.unlockedLevels) ? parsed.unlockedLevels : [1],
+          boards: parsed.boards && typeof parsed.boards === 'object' ? parsed.boards : {},
+          currentLevel: Number.isInteger(parsed.currentLevel) ? parsed.currentLevel! : 1,
         };
       }
     } catch {
+      // Never overwrite a save we failed to read.
+      this.blocked = true;
+      this.onError?.();
       this.data = getDefaultSave();
     }
     this.loaded = true;
     return this.data;
   }
 
-  async save(): Promise<void> {
-    try {
-      await AsyncStorage.setItem(SAVE_KEY, JSON.stringify(this.data));
-    } catch {
-      // Silently fail — don't crash the game over persistence
-    }
+  save(): Promise<void> {
+    if (this.blocked) return Promise.resolve();
+    const snapshot = JSON.stringify(this.data);
+    this.writes = this.writes
+      .then(() => AsyncStorage.setItem(SAVE_KEY, snapshot))
+      .catch(() => {
+        this.onError?.();
+      });
+    return this.writes;
   }
 
   getData(): SaveData {
@@ -261,7 +284,7 @@ export class SaveManager {
    * @returns bonus coins awarded
    */
   async claimLoginBonus(): Promise<number> {
-    if (await this.hasLoggedInToday() && !(this.data.loginBonusClaimedToday || false)) {
+    if ((await this.hasLoggedInToday()) && !(this.data.loginBonusClaimedToday || false)) {
       this.data.loginBonusClaimedToday = true;
       await this.save();
       return this.calculateLoginBonus(this.data.loginStreak || 0);
@@ -283,6 +306,8 @@ export class SaveManager {
 
   async resetAll(): Promise<void> {
     this.data = getDefaultSave();
+    await this.writes;
+    this.blocked = false;
     await AsyncStorage.removeItem(SAVE_KEY);
   }
 

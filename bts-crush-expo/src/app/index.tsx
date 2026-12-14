@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { View, Pressable, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -8,35 +9,53 @@ import {
   IconButton,
   Portrait,
   Pulse,
-  gold,
   row,
   press,
   center,
+  ink,
+  berry,
   type IconName,
 } from '../encore/ui';
 import { starTotal, useProfile } from '../encore/profile';
 import { chapterOf, chapters, lastLevel } from '../encore/tour';
+import { homeIndex } from '../encore/places';
+
 function Shortcut({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={() => press(onPress)}
       accessibilityRole="button"
-      style={({ pressed }) => [center, { flex: 1, gap: 4, opacity: pressed ? 0.65 : 1 }]}
+      style={({ pressed }) => [center, { flex: 1, gap: 3, opacity: pressed ? 0.65 : 1 }]}
     >
-      <Icon name={icon} size={26} color="#f0daff" />
-      <Label size={14}>{label}</Label>
+      <Icon name={icon} size={24} color={berry} />
+      <Label size={13}>{label}</Label>
     </Pressable>
   );
 }
+const notes = [
+  'One song at a time.',
+  'You’ve done enough for today.',
+  'A little break counts, too.',
+  'It’s okay to take it slow.',
+  'Here’s a quiet minute for you.',
+];
 export default function Home() {
   const { data } = useProfile();
   const { height, width } = useWindowDimensions();
-  const level = data.currentLevel,
+  const level = data.lastBoard ?? data.currentLevel,
     done = data.levelStars[lastLevel]?.completed;
-  const scale = Math.min(1.18, width / 390, height / 805);
+  const dark = homeIndex(data) === 7;
+  const scale = Math.min(1.2, width / 390, height / 820);
+  const [note, setNote] = useState(-1);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    const id = setTimeout(() => setVisible(false), 3200);
+    return () => clearTimeout(id);
+  }, [note, visible]);
   return (
     <Scene home>
-      <View style={[row, { justifyContent: 'space-between', marginTop: 6 }]}>
+      <View style={[row, { justifyContent: 'space-between', marginTop: 5 }]}>
         <View
           style={[
             row,
@@ -44,83 +63,127 @@ export default function Home() {
               paddingHorizontal: 14,
               height: 39,
               borderRadius: 21,
-              backgroundColor: '#201647ee',
-              borderWidth: 1,
-              borderColor: '#aa87f977',
+              backgroundColor: '#fffaf5f2',
+              borderWidth: 1.5,
+              borderColor: 'white',
             },
           ]}
         >
-          <Icon name="star" size={20} color={gold} />
+          <Icon name="star" size={21} color="#f4a336" />
           <Label size={18} title>
             {starTotal(data)}
           </Label>
         </View>
-        <IconButton name="settings-sharp" label="Settings" onPress={() => router.push('/settings')} />
+        <IconButton name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
       </View>
-      <View style={{ flex: 1 }} />
-      <View style={{ alignItems: 'center', marginBottom: height * 0.018 }}>
-        <View style={[row, { gap: 0, height: 95 * scale, transform: [{ rotate: '-4deg' }] }]}>
-          {['B', 'T', 'S', ' ', 'C', 'r', 'u', 's', 'h'].map((letter, i) => (
-            <Label
-              key={i}
-              title
-              size={(i < 3 ? 74 : 63) * scale}
-              color={i < 3 ? '#fff7fd' : '#ffc9f6'}
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <View
+          style={[row, { position: 'absolute', top: '5%', gap: 0, transform: [{ rotate: '-4deg' }] }]}
+          accessible
+          accessibilityLabel="BTS Crush"
+        >
+          <Label
+            title
+            size={67 * scale}
+            color="#fffbec"
+            style={{
+              letterSpacing: -2,
+              textShadowColor: '#805893',
+              textShadowOffset: { width: 1, height: 5 },
+              textShadowRadius: 1,
+            }}
+          >
+            BTS
+          </Label>
+          <Label
+            title
+            size={62 * scale}
+            color="#ffe4ee"
+            style={{
+              letterSpacing: -2,
+              marginLeft: 10,
+              textShadowColor: '#805893',
+              textShadowOffset: { width: 1, height: 5 },
+              textShadowRadius: 1,
+            }}
+          >
+            Crush
+          </Label>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="A little note"
+          onPress={() =>
+            press(() => {
+              setNote((v) => (v + 1) % notes.length);
+              setVisible(true);
+            })
+          }
+          style={[center, { position: 'absolute', top: '19%', width: '100%', height: '31%' }]}
+        >
+          {visible && (
+            <Pulse
+              amount={2}
               style={{
-                letterSpacing: -2 * scale,
-                textShadowColor: '#7734bf',
-                textShadowOffset: { width: 0, height: 5 },
-                textShadowRadius: 1,
+                position: 'absolute',
+                top: 0,
+                backgroundColor: '#fffaf7fa',
+                paddingHorizontal: 18,
+                paddingVertical: 9,
+                borderRadius: 24,
               }}
             >
-              {letter}
-            </Label>
-          ))}
-        </View>
-        <View style={[row, { gap: 0, height: 74 * scale, marginBottom: 19 * scale }]}>
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <Pulse
-              delay={i * 170}
-              key={i}
-              amount={5}
-              style={{ marginHorizontal: -2, marginTop: Math.abs(i - 3) ** 2 * 2.5 * scale }}
-            >
-              <Portrait member={i} size={(i === 3 ? 64 : 50) * scale} />
+              <Label size={15}>{notes[note]}</Label>
             </Pulse>
-          ))}
+          )}
+        </Pressable>
+        <View style={{ position: 'absolute', bottom: '3%', alignItems: 'center', width: '100%' }}>
+          <View style={[row, { gap: 0, height: 67 * scale, marginBottom: 14 * scale }]}>
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <Pulse
+                delay={i * 170}
+                key={i}
+                amount={3}
+                style={{ marginHorizontal: -2, marginTop: Math.abs(i - 3) ** 2 * 1.8 * scale }}
+              >
+                <Portrait member={i} size={(i === 3 ? 58 : 49) * scale} />
+              </Pulse>
+            ))}
+          </View>
+          <View style={{ width: Math.max(204, 260 * scale) }}>
+            <Button
+              icon="play"
+              small={height < 690}
+              label={data.boards?.[level] ? 'Resume' : done ? 'Replay' : level > 1 ? 'Continue' : 'Play'}
+              onPress={() => router.push('/play?level=' + level)}
+            />
+          </View>
+          <Label size={15} color={dark ? 'white' : ink} style={{ marginTop: 10 }}>
+            {chapters[chapterOf(level)].name} · Level {level}
+          </Label>
         </View>
-        <View style={{ width: 250 * scale }}>
-          <Button
-            icon="play"
-            label={done ? 'Replay' : level > 1 ? 'Continue' : 'Play'}
-            onPress={() => router.push('/play?level=' + level)}
-          />
-        </View>
-        <Label size={15} style={{ marginTop: 10, textShadowColor: '#160728', textShadowRadius: 4 }}>
-          {chapters[chapterOf(level)].name} · Level {level}
-        </Label>
       </View>
-      <View style={{ flex: 1.36 }} />
       <View
         style={[
           row,
           {
             alignSelf: 'center',
-            width: '90%',
-            maxWidth: 370,
-            paddingVertical: 12,
-            backgroundColor: '#180d36f2',
-            borderRadius: 25,
-            borderColor: '#ba8efa99',
-            borderWidth: 1.5,
+            width: '98%',
+            maxWidth: 390,
+            paddingVertical: height < 690 ? 7 : 12,
+            backgroundColor: '#fff9fff2',
+            borderRadius: 26,
+            borderColor: '#fff',
+            borderWidth: 2,
+            boxShadow: '0 4px 0 #85579740',
           },
         ]}
       >
-        <Shortcut label="Level map" icon="map" onPress={() => router.push('/map')} />
-        <View style={{ height: 31, width: 1, backgroundColor: '#ffffff40' }} />
-        <Shortcut label="Collection" icon="albums" onPress={() => router.push('/collection')} />
+        <Shortcut label="Level map" icon="map-outline" onPress={() => router.push('/map')} />
+        <Shortcut label="Free play" icon="infinite" onPress={() => router.push('/play?level=0')} />
+        <Shortcut label="Album" icon="albums-outline" onPress={() => router.push('/collection')} />
       </View>
-      <Label size={12} color="#e0c9fa" style={{ marginVertical: 7 }}>
+      <Label size={12} color={dark ? 'white' : ink} style={{ marginTop: 10 }}>
         Unofficial fan game
       </Label>
     </Scene>

@@ -15,12 +15,12 @@ export default function Layout() {
   if (!ready && !error) return null;
   return (
     <ProfileProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,
           animation: 'fade',
-          contentStyle: { backgroundColor: '#110d2d' },
+          contentStyle: { backgroundColor: '#eadff6' },
         }}
       />
     </ProfileProvider>

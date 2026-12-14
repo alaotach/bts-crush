@@ -16,13 +16,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { cast, backdrop, motion } from '../constants/btsAssets';
+import { places, homeIndex } from './places';
+import { cast, motion } from '../constants/btsAssets';
 import { useProfile, haptic } from './profile';
 import { music } from './MusicManager';
 
-export const gold = '#ffe589',
-  pale = '#d1c5ef',
-  ink = '#311850';
+export const gold = '#ffd368',
+  berry = '#814c89',
+  pale = '#68547c',
+  ink = '#402b57';
 export const row: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -32,8 +34,8 @@ export const row: ViewStyle = {
 export const panel: ViewStyle = {
   borderRadius: 24,
   borderWidth: 1.5,
-  borderColor: '#ae8af088',
-  backgroundColor: '#24174def',
+  borderColor: '#fffaff',
+  backgroundColor: '#fffbfff2',
   padding: 16,
 };
 export const center: ViewStyle = { alignItems: 'center', justifyContent: 'center' };
@@ -43,7 +45,7 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export function Icon({
   name,
   size = 22,
-  color = 'white',
+  color = ink,
 }: {
   name: IconName;
   size?: number;
@@ -54,7 +56,7 @@ export function Icon({
 export function Label({
   children,
   size = 16,
-  color = 'white',
+  color = ink,
   title = false,
   style,
 }: {
@@ -109,8 +111,8 @@ export function IconButton({
           height: 45,
           borderRadius: 17,
           borderWidth: 1.5,
-          borderColor: '#b8a1eb88',
-          backgroundColor: pressed ? '#7442a1' : '#241840de',
+          borderColor: '#fff9ff',
+          backgroundColor: pressed ? '#e0ccf7' : '#fff9fff0',
           transform: [{ scale: pressed ? 0.92 : 1 }],
         },
       ]}
@@ -140,25 +142,25 @@ export function Button({
       style={({ pressed }) => ({
         width: '100%',
         borderRadius: 40,
-        backgroundColor: secondary ? '#422380' : '#9f456b',
+        backgroundColor: secondary ? '#b99dc9' : '#714e80',
         paddingBottom: pressed ? 1 : 5,
         marginTop: pressed ? 4 : 0,
       })}
     >
       <LinearGradient
-        colors={secondary ? ['#9562e5', '#6838ba'] : ['#fff3af', '#ffc76d']}
+        colors={secondary ? ['#fffbff', '#f3e7fc'] : ['#9970c1', '#765199']}
         style={[
           row,
           {
             height: small ? 45 : 59,
-            borderColor: secondary ? '#bf9cff' : '#fff9cd',
+            borderColor: secondary ? '#fff' : '#fff4ff',
             borderRadius: 40,
             borderWidth: 2,
           },
         ]}
       >
-        {icon && <Icon name={icon} color={secondary ? 'white' : ink} size={small ? 20 : 25} />}
-        <Label title color={secondary ? 'white' : ink} size={small ? 19 : 25}>
+        {icon && <Icon name={icon} color={secondary ? ink : 'white'} size={small ? 20 : 25} />}
+        <Label title color={secondary ? ink : 'white'} size={small ? 19 : 25}>
           {label}
         </Label>
       </LinearGradient>
@@ -191,7 +193,7 @@ export function Portrait({
         borderColor: lit ? gold : m.frame,
         backgroundColor: m.frame,
         opacity: locked ? 0.46 : 1,
-        boxShadow: lit ? '0 0 14px #ffcf59' : '0 3px 3px #0a052a80',
+        boxShadow: lit ? '0 0 0 2px #fff, 0 0 10px #f49443' : '0 2px 2px #70508056',
       }}
     >
       <View style={{ width: inner, height: inner, borderRadius: inner, overflow: 'hidden' }}>
@@ -280,7 +282,7 @@ export function Stars({ count, size = 20 }: { count: number; size?: number }) {
           key={i}
           name={i < count ? 'star' : 'star-outline'}
           size={size}
-          color={i < count ? gold : '#9583bf'}
+          color={i < count ? '#f5a235' : '#aa96bc'}
         />
       ))}
     </View>
@@ -289,37 +291,63 @@ export function Stars({ count, size = 20 }: { count: number; size?: number }) {
 export function Scene({
   children,
   home = false,
-  sky = '#45207a',
+  placeIndex,
 }: {
   children: React.ReactNode;
   home?: boolean;
-  sky?: string;
+  placeIndex?: number;
 }) {
   const { width, height } = useWindowDimensions();
+  const { data } = useProfile();
+  const index = placeIndex ?? homeIndex(data);
+  const place = places[index];
+  const wide = index !== 0 && index !== 7;
   const widthPx = Math.min(width, Math.max(420, height * 0.63), 620);
   return (
-    <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#100925' }}>
+    <View style={{ flex: 1, alignItems: 'center', backgroundColor: place.sky }}>
       {width > widthPx && (
         <Image
-          source={backdrop}
-          blurRadius={40}
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.32 }]}
+          source={place.image}
+          blurRadius={48}
+          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.65 }]}
         />
       )}
-      <View style={{ width: widthPx, flex: 1, overflow: 'hidden' }}>
-        <Image
-          source={backdrop}
-          style={{ width: '100%', height: '100%', position: 'absolute' }}
-          resizeMode="stretch"
-        />
-        <LinearGradient
-          colors={
-            home
-              ? ['#130c3400', '#13052222', '#19073200', '#100826b0']
-              : ['#0a072ae6', sky + 'cc', '#10072ada', '#10072af5']
-          }
-          style={StyleSheet.absoluteFill}
-        />
+      <View style={{ width: widthPx, flex: 1, overflow: 'hidden', backgroundColor: place.base }}>
+        {wide ? (
+          <View style={StyleSheet.absoluteFill}>
+            <Image
+              source={place.image}
+              resizeMode="cover"
+              style={{ width: '100%', height: '100%', opacity: 0.24 }}
+              blurRadius={28}
+            />
+            <View style={{ position: 'absolute', width: '100%', top: '15%', height: '46%' }}>
+              <Image source={place.image} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+              <LinearGradient
+                colors={[place.sky, place.sky + '00', place.base + '00', place.base]}
+                locations={[0, 0.22, 0.78, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </View>
+            <LinearGradient
+              colors={[place.sky, place.sky + '00', place.base + '00', place.base]}
+              locations={[0.15, 0.32, 0.5, 0.61]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        ) : (
+          <Image
+            source={place.image}
+            resizeMode="stretch"
+            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+          />
+        )}
+        {!home && (
+          <LinearGradient
+            colors={['#fcf1fcaa', '#ede4f5ac', '#f9e9f3cc']}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
         <SafeAreaView style={{ flex: 1, paddingHorizontal: 17, paddingVertical: 10 }}>
           {children}
         </SafeAreaView>

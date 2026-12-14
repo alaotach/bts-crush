@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, memo } from 'react';
+import { useEffect, useState, useRef, useMemo, memo } from 'react';
 import {
   View,
   Animated,
@@ -7,8 +7,8 @@ import {
   type GestureResponderEvent,
   type ViewStyle,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Icon, Label, Portrait, center, gold, native, type IconName } from './ui';
+
+import { Icon, Portrait, center, gold, native, type IconName } from './ui';
 import { useProfile } from './profile';
 import { cast, motion } from '../constants/btsAssets';
 import type { Power, Tile, Wave } from './engine';
@@ -26,7 +26,6 @@ export type Frame = {
   wave?: Wave;
   duration: number;
   phase: 'swap' | 'fall' | 'pop' | 'idle';
-  message?: string;
 };
 type Props = {
   frame: Frame;
@@ -39,8 +38,8 @@ type Props = {
 function Flecks({ v, size, color }: { v: Animated.Value; size: number; color: string }) {
   return (
     <>
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const angle = (i * Math.PI) / 3 + 0.25;
+      {[0, 1, 2].map((i) => {
+        const angle = (i * Math.PI * 2) / 3 + 0.25;
         return (
           <Animated.View
             key={i}
@@ -76,7 +75,7 @@ const Face = memo(function Face({ tile, size, lit }: { tile: Tile; size: number;
               width: size * 0.51,
               height: size * 0.51,
               borderRadius: size,
-              backgroundColor: '#6421a4',
+              backgroundColor: '#785292',
               borderWidth: 2,
               borderColor: gold,
               boxShadow: '0 0 9px #ffe272',
@@ -104,13 +103,13 @@ function Cells({
   idle: Animated.Value;
   reduce: boolean;
 }) {
-  const [v] = useState(() => new Animated.Value(frame.duration ? 0 : 1));
+  const v = useMemo(() => new Animated.Value(frame.duration ? 0 : 1), [frame]);
   useEffect(() => {
     if (!frame.duration) return;
     const anim = Animated.timing(v, {
       toValue: 1,
       duration: frame.duration,
-      easing: frame.phase === 'fall' ? Easing.out(Easing.back(1.35)) : Easing.inOut(Easing.quad),
+      easing: frame.phase === 'fall' ? Easing.out(Easing.back(0.65)) : Easing.inOut(Easing.quad),
       useNativeDriver: native,
     });
     anim.start();
@@ -119,9 +118,9 @@ function Cells({
   const { wave } = frame,
     big = wave && (wave.multiplier >= 3 || wave.effects.length > 1 || wave.hit.length >= 9);
   const opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] });
-  const glint = idle.interpolate({ inputRange: [0, 0.82, 0.92, 1], outputRange: [0, 0, 0.94, 0] });
-  const bounce = v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, big ? 1.46 : 1.2, 0.16] });
-  const idleScale = idle.interpolate({ inputRange: [0, 1], outputRange: [1, 1.026] });
+  const glint = idle.interpolate({ inputRange: [0, 0.82, 0.92, 1], outputRange: [0, 0, 0.55, 0] });
+  const bounce = v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, big ? 1.18 : 1.12, 0.16] });
+  const idleScale = idle.interpolate({ inputRange: [0, 1], outputRange: [1, 1.012] });
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {frame.tiles.map((tile, i) => {
@@ -168,19 +167,21 @@ function Cells({
                 },
               ]}
             >
-              <Face tile={tile} lit={selected || !!wave?.created.includes(i)} size={step * 0.83} />
+              <Face tile={tile} lit={selected || !!wave?.created.includes(i)} size={step * 0.85} />
             </Animated.View>
             {!reduce && i % 11 === 1 && (
               <Animated.View style={{ position: 'absolute', top: 1, right: 3, opacity: glint }}>
                 <Icon name="sparkles" size={step * 0.3} />
               </Animated.View>
             )}
-            {pop && <Flecks v={v} size={step} color={cast[tile.member].frame} />}
+            {pop && wave && wave.hit.indexOf(i) < 5 && (
+              <Flecks v={v} size={step} color={cast[tile.member].frame} />
+            )}
           </Animated.View>
         );
       })}
       {!reduce &&
-        wave?.effects.map(({ at, power }) => {
+        wave?.effects.slice(0, 3).map(({ at, power }) => {
           const vertical = power === 'column';
           const area = power === 'burst' || power === 'spot';
           const box: ViewStyle = area
@@ -188,7 +189,7 @@ function Cells({
                 width: step * 4,
                 height: step * 4,
                 borderRadius: step * 2,
-                borderWidth: 7,
+                borderWidth: 4,
                 borderColor: gold,
                 top: (Math.floor(at / n) - 1.5) * step,
                 left: ((at % n) - 1.5) * step,
@@ -210,72 +211,13 @@ function Cells({
                   position: 'absolute',
                   zIndex: 4,
                   opacity,
-                  boxShadow: '0 0 20px #ff81ff',
+                  boxShadow: '0 0 9px #fff0db',
                   transform: [{ scale: v }],
                 },
               ]}
             />
           );
         })}
-      {big && !reduce && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            height: '150%',
-            width: '40%',
-            top: '-25%',
-            zIndex: 5,
-            transform: [
-              {
-                translateX: v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-step * 4, n * step + step],
-                }),
-              },
-              { rotate: '24deg' },
-            ],
-          }}
-        >
-          <LinearGradient
-            colors={['#ffffff00', '#fff8ce99', '#ffffff00']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ flex: 1 }}
-          />
-        </Animated.View>
-      )}
-      {frame.message && (
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            center,
-            {
-              zIndex: 9,
-              transform: [
-                {
-                  scale: reduce
-                    ? 1
-                    : v.interpolate({ inputRange: [0, 0.28, 1], outputRange: [0.55, 1.13, 1] }),
-                },
-              ],
-            },
-          ]}
-        >
-          <Label
-            title
-            size={step * 0.49}
-            color={gold}
-            style={{
-              backgroundColor: '#311258ed',
-              borderRadius: 18,
-              paddingHorizontal: 16,
-              paddingVertical: 9,
-            }}
-          >
-            {frame.message}
-          </Label>
-        </Animated.View>
-      )}
     </View>
   );
 }
@@ -315,11 +257,11 @@ export function Board({ frame, size, step, marks, focus, onInput }: Props) {
     <View
       style={{
         padding: 6,
-        backgroundColor: '#372363',
+        backgroundColor: '#fff7ed',
         borderRadius: 25,
         borderWidth: 2,
-        borderColor: '#c7a7fc',
-        boxShadow: '0 7px 0px #10092c, 0 0 24px #b373ff50',
+        borderColor: '#fffefd',
+        boxShadow: '0 5px 0px #bb9cb8, 0 8px 15px #8e6c9f4d',
       }}
     >
       <View
@@ -328,7 +270,7 @@ export function Board({ frame, size, step, marks, focus, onInput }: Props) {
           height: dim,
           overflow: 'hidden',
           borderRadius: 18,
-          backgroundColor: '#140d32',
+          backgroundColor: '#eadcf4',
           ...(!native ? { touchAction: 'none' } : {}),
         }}
       >
@@ -347,6 +289,19 @@ export function Board({ frame, size, step, marks, focus, onInput }: Props) {
                 (marked ? ' marked' : '')
               }
               onAccessibilityTap={() => onInput(i)}
+              accessibilityState={{ selected: focus.includes(i) }}
+              aria-pressed={focus.includes(i)}
+              {...(!native
+                ? {
+                    tabIndex: 0 as const,
+                    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onInput(i);
+                      }
+                    },
+                  }
+                : {})}
               onStartShouldSetResponder={() => true}
               onResponderGrant={(e) => {
                 finger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, at: i };
@@ -363,26 +318,18 @@ export function Board({ frame, size, step, marks, focus, onInput }: Props) {
                 left: (i % size) * step + 1,
                 borderRadius: step * 0.18,
                 backgroundColor: marked
-                  ? '#997337'
+                  ? '#ffcc55'
                   : (Math.floor(i / size) + (i % size)) % 2
-                    ? '#36225b'
-                    : '#28194a',
+                    ? '#f4eaf7'
+                    : '#e7d7f0',
                 borderWidth: marked ? 2 : 0,
-                borderColor: gold,
+                borderColor: marked ? '#cb6a20' : gold,
                 cursor: 'pointer',
               }}
             />
           );
         })}
-        <Cells
-          key={frame.phase + '-' + frame.tiles[0].id}
-          frame={frame}
-          size={size}
-          step={step}
-          focus={focus}
-          idle={idle}
-          reduce={reduce}
-        />
+        <Cells frame={frame} size={size} step={step} focus={focus} idle={idle} reduce={reduce} />
       </View>
     </View>
   );

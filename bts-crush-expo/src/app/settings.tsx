@@ -1,5 +1,5 @@
 import { Pressable, View, Switch, ScrollView } from 'react-native';
-import { Scene, Header, Label, row, panel, pale, gold } from '../encore/ui';
+import { Scene, Header, Label, row, panel, pale, berry } from '../encore/ui';
 import { useProfile } from '../encore/profile';
 import { music } from '../encore/MusicManager';
 import { voices } from '../constants/btsAssets';
@@ -15,6 +15,7 @@ export default function Settings() {
       <ScrollView contentContainerStyle={{ paddingTop: 20, gap: 20, paddingBottom: 20 }}>
         <View style={[panel, { gap: 20 }]}>
           {(['music', 'sfx', 'voice'] as const).map((k, i) => {
+            if (k === 'voice' && !Object.keys(voices).length) return null;
             const key = k === 'sfx' ? 'sfxVolume' : k === 'music' ? 'musicVolume' : 'voiceVolume';
             const value =
               (k === 'music' && !s.musicEnabled) || (k === 'sfx' && !s.sfxEnabled) ? 0 : s[key];
@@ -25,7 +26,7 @@ export default function Settings() {
                   <Label title size={20}>
                     {name}
                   </Label>
-                  <Label color={gold}>{Math.round(value * 100)}%</Label>
+                  <Label color={berry}>{Math.round(value * 100)}%</Label>
                 </View>
                 <View style={[row, { gap: 4 }]}>
                   {Array.from({ length: 11 }, (_, j) => (
@@ -46,7 +47,7 @@ export default function Settings() {
                         style={{
                           height: 18,
                           borderRadius: 5,
-                          backgroundColor: j === 0 ? '#ed8fb0' : value >= j / 10 ? '#c398ff' : '#524174',
+                          backgroundColor: j === 0 ? '#ed8fb0' : value >= j / 10 ? '#986cbc' : '#e1d7ef',
                         }}
                       >
                         {j === 0 && <Label size={12}>×</Label>}
@@ -57,11 +58,6 @@ export default function Settings() {
               </View>
             );
           })}
-          {!Object.keys(voices).length && (
-            <Label size={13} color={pale}>
-              No voice clips installed.
-            </Label>
-          )}
         </View>
         <View style={[panel, { gap: 20 }]}>
           {(['hapticsEnabled', 'reducedMotion'] as const).map((key, i) => (

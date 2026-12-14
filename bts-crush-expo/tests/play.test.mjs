@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { play, start, groups, hint, rating, won, adjacent } from '../src/encore/engine.ts';
-import { stageFor, lastLevel, activeEvents } from '../src/encore/tour.ts';
+import {
+  play,
+  start,
+  groups,
+  hint,
+  rating,
+  won,
+  adjacent,
+  suggest,
+  canResume,
+} from '../src/encore/engine.ts';
+import { stageFor, lastLevel, activeEvents, freeStage } from '../src/encore/tour.ts';
+
 const random = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 const stage = stageFor(1);
 test('illegal swaps cost nothing and leave the input untouched', () => {
@@ -115,4 +126,69 @@ test('every stage is winnable by legal moves, every settled board is playable', 
     }
     assert.ok(cleared, 'stage ' + level);
   }
+});
+
+test('free play never expires or awards a campaign star', () => {
+  const rand = random(42);
+  let run = start(freeStage, rand);
+  for (let i = 0; i < 80; i++) {
+    const next = play(freeStage, run, ...suggest(freeStage, run), rand).at(-1).after;
+    assert.ok(next.score > run.score);
+    assert.equal(rating(freeStage, next), 0);
+    assert.ok(canResume(freeStage, next));
+    run = next;
+  }
+});
+test('hints prioritize a requested pair over the first ordinary swap', () => {
+  const s = stageFor(19);
+  const run = start(s, random(10));
+  run.board[39].power = 'row';
+  run.board[40].power = 'spot';
+  const snapshot = structuredClone(run);
+  assert.deepEqual(suggest(s, run), [39, 40]);
+  assert.deepEqual(run, snapshot);
+});
+test('a saved turn round trips with its exact tiles and rejects broken saves', () => {
+  const rand = random(27),
+    s = stageFor(2);
+  const r = start(s, rand),
+    snapshot = structuredClone(r);
+  const next = play(s, r, ...suggest(s, r), rand).at(-1).after;
+  assert.deepEqual(r, snapshot);
+  assert.ok(canResume(s, JSON.parse(JSON.stringify(next))));
+  for (const changed of [
+    { moves: 0 },
+    { score: -4 },
+    { board: [null] },
+    { counts: null },
+    { marks: [33] },
+    { board: r.board.map(() => r.board[0]) },
+  ]) {
+    assert.equal(canResume(s, { ...r, ...changed }), false);
+  }
+});
+
+test('duet assist appears on the eighth turn and never credits unearned creations', () => {
+  const stage = stageFor(34);
+  const rng = random(98);
+  const run = { ...start(stage, rng), moves: stage.moves - 7 };
+  const waves = play(stage, run, ...hint(run.board, stage.size), rng);
+  const { after, duet } = waves.at(-1);
+  assert.ok(duet);
+  assert.ok(duet.every((i) => after.board[i].power));
+  assert.equal(after.pairs, 0);
+  assert.equal(
+    Object.values(after.creations).reduce((s, n) => s + n, 0),
+    waves.reduce((s, w) => s + w.created.length, 0),
+  );
+  assert.equal(play(stage, after, ...duet, rng)[0].after.pairs, 1);
+});
+
+test('the hint can clear a stage light instead of taking an unrelated match', () => {
+  const run = start(stage, random(38));
+  const [a, b] = hint(run.board, 6);
+  const at = play(stage, run, a, b, random(7))[0].hit[0];
+  const marked = { ...run, marks: [at] };
+  const s = { ...stage, goals: [{ kind: 'lights', target: 1 }], marks: [at] };
+  assert.ok(play(s, marked, ...suggest(s, marked), random(9))[0].hit.includes(at));
 });

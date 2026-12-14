@@ -8,6 +8,7 @@ export type Goal = {
 };
 export type Stage = {
   level: number;
+  endless?: boolean;
   size: number;
   members: number[];
   moves: number;
@@ -36,6 +37,7 @@ export type Wave = {
   effects: { at: number; power: Power }[];
   multiplier: number;
   shuffled: boolean;
+  duet?: [number, number];
 };
 type Line = { cells: number[]; horizontal: boolean };
 type Group = { cells: number[]; lines: Line[] };
@@ -61,7 +63,7 @@ export function progress(stage: Stage, run: Run, goal: Goal) {
   }
 }
 export const won = (stage: Stage, run: Run) =>
-  stage.goals.every((g) => progress(stage, run, g) >= g.target);
+  !stage.endless && stage.goals.every((g) => progress(stage, run, g) >= g.target);
 export const rating = (stage: Stage, run: Run) =>
   !won(stage, run)
     ? 0
@@ -183,6 +185,141 @@ function refill(stage: Stage, board: Tile[], hit: Set<number>, run: Run, random:
   return next;
 }
 
+// Resolve only guaranteed effects. A hint cannot see the random refill.
+function resolve(
+  before: Tile[],
+  n: number,
+  matches: Group[],
+  a: number,
+  b: number,
+  first: boolean,
+  pair: boolean,
+) {
+  const hit = new Set<number>();
+  const creations = new Map<number, Power>();
+  const effects: Wave['effects'] = [];
+  for (const group of matches) {
+    group.cells.forEach((i) => hit.add(i));
+    const power = powerFor(group);
+    if (!power) continue;
+    const preferred = first ? [b, a] : [];
+    const at = [...preferred, ...group.cells].find((i) => group.cells.includes(i) && !before[i].power);
+    if (at !== undefined) creations.set(at, power);
+  }
+  if (first && (before[a].power || before[b].power)) {
+    hit.add(a);
+    hit.add(b);
+  }
+  // Set iteration also visits newly enqueued positions. Each existing power fires once.
+  for (const i of hit) {
+    const power = before[i].power;
+    if (!power) continue;
+    effects.push({ at: i, power });
+    const direct = first && (i === a || i === b);
+    const target = direct ? before[i === a ? b : a].member : before[i].member;
+    const boosted = direct && pair;
+    for (let j = 0; j < n * n; j++) {
+      const dx = Math.abs((i % n) - (j % n)),
+        dy = Math.abs(Math.floor(i / n) - Math.floor(j / n));
+      const line = boosted
+        ? Math.min(dx, dy) <= 1
+        : power === 'row'
+          ? dy === 0
+          : power === 'column'
+            ? dx === 0
+            : dx * dy === 0;
+      if (
+        power === 'spot'
+          ? boosted || before[j].member === target
+          : power === 'burst'
+            ? dx * dx + dy * dy <= (boosted ? 10 : 4)
+            : line
+      )
+        hit.add(j);
+    }
+  }
+
+  for (const i of creations.keys()) hit.delete(i);
+  return { hit, creations, effects };
+}
+
+export function suggest(stage: Stage, run: Run): [number, number] | null {
+  const { board } = run,
+    n = stage.size;
+  const pending = stage.goals.filter((g) => progress(stage, run, g) < g.target);
+  if (!run.moves || won(stage, run)) return null;
+  let best = -Infinity,
+    choice: [number, number] | null = null;
+  for (let a = 0; a < board.length; a++)
+    for (const b of [a + 1, a + n]) {
+      if (!playable(board, n, a, b)) continue;
+      const before = swapped(board, a, b),
+        pair = !!(board[a].power && board[b].power);
+      const { hit, creations, effects } = resolve(before, n, groups(before, n), a, b, true, pair);
+      let weight = hit.size + creations.size * 5 + effects.length * 2;
+      for (const goal of pending) {
+        const left = goal.target - progress(stage, run, goal);
+        if (goal.kind === 'pair') weight += pair ? 1000 : creations.size * 80 - effects.length * 100;
+        if (goal.kind === 'create') weight += Math.min(left, creations.size) * 100;
+        if (goal.kind === 'lights') weight += run.marks.filter((i) => hit.has(i)).length * 100;
+        if (goal.kind === 'collect')
+          weight +=
+            Math.min(left, [...hit].filter((i) => before[i].member === goal.member).length) * 100;
+      }
+      if (weight > best) {
+        best = weight;
+        choice = [a, b];
+      }
+    }
+  return choice;
+}
+
+// Reject incompatible or interrupted saves instead of rendering an unusable board.
+export function canResume(stage: Stage, run?: Run): run is Run {
+  const natural = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (
+    !run ||
+    !Array.isArray(run.board) ||
+    run.board.length !== stage.size ** 2 ||
+    !natural(run.moves) ||
+    !run.moves ||
+    run.moves > stage.moves ||
+    !natural(run.nextId) ||
+    ![run.score, run.pairs, run.combos, run.bestChain, run.groups].every(natural)
+  )
+    return false;
+  if (
+    !Array.isArray(run.marks) ||
+    !run.marks.every((i) => stage.marks.includes(i)) ||
+    new Set(run.marks).size !== run.marks.length
+  )
+    return false;
+  if (
+    ![run.counts, run.creations].every(
+      (map) =>
+        map && typeof map === 'object' && !Array.isArray(map) && Object.values(map).every(natural),
+    )
+  )
+    return false;
+  if (
+    !run.board.every(
+      (t) =>
+        t &&
+        natural(t.id) &&
+        t.id < run.nextId &&
+        stage.members.includes(t.member) &&
+        (t.power === undefined || ['row', 'column', 'burst', 'spot', 'cross'].includes(t.power)),
+    )
+  )
+    return false;
+  return (
+    new Set(run.board.map((t) => t.id)).size === run.board.length &&
+    !won(stage, run) &&
+    !groups(run.board, stage.size).length &&
+    !!hint(run.board, stage.size)
+  );
+}
+
 // Resolve one legal turn fully, including special chains. No asynchronous state in the rules.
 export function play(
   stage: Stage,
@@ -195,55 +332,13 @@ export function play(
   if (current.moves <= 0 || won(stage, current) || !playable(current.board, n, a, b)) return [];
   const waves: Wave[] = [];
   let before = swapped(current.board, a, b);
-  let run = { ...current, moves: current.moves - 1 };
+  let run = { ...current, moves: stage.endless ? current.moves : current.moves - 1 };
   let matches = groups(before, n);
   do {
     const first = waves.length === 0;
     const pair = !!(first && before[a].power && before[b].power);
     const multiplier = Math.min(5, waves.length + 1);
-    const hit = new Set<number>();
-    const creations = new Map<number, Power>();
-    const effects: Wave['effects'] = [];
-    for (const group of matches) {
-      group.cells.forEach((i) => hit.add(i));
-      const power = powerFor(group);
-      if (!power) continue;
-      const preferred = first ? [b, a] : [];
-      const at = [...preferred, ...group.cells].find((i) => group.cells.includes(i) && !before[i].power);
-      if (at !== undefined) creations.set(at, power);
-    }
-    if (first && (before[a].power || before[b].power)) {
-      hit.add(a);
-      hit.add(b);
-    }
-    // Set iteration also visits newly enqueued positions. Each existing power fires once.
-    for (const i of hit) {
-      const power = before[i].power;
-      if (!power) continue;
-      effects.push({ at: i, power });
-      const direct = first && (i === a || i === b);
-      const target = direct ? before[i === a ? b : a].member : before[i].member;
-      const boosted = direct && pair;
-      for (let j = 0; j < n * n; j++) {
-        const dx = Math.abs((i % n) - (j % n)),
-          dy = Math.abs(Math.floor(i / n) - Math.floor(j / n));
-        const line = boosted
-          ? Math.min(dx, dy) <= 1
-          : power === 'row'
-            ? dy === 0
-            : power === 'column'
-              ? dx === 0
-              : dx * dy === 0;
-        if (
-          power === 'spot'
-            ? boosted || before[j].member === target
-            : power === 'burst'
-              ? dx * dx + dy * dy <= (boosted ? 10 : 4)
-              : line
-        )
-          hit.add(j);
-      }
-    }
+    const { hit, creations, effects } = resolve(before, n, matches, a, b, first, pair);
     const board = before.slice();
     run = {
       ...run,
@@ -255,7 +350,6 @@ export function play(
       bestChain: Math.max(run.bestChain, waves.length + 1),
     };
     for (const [i, power] of creations) {
-      hit.delete(i);
       const member = board[i].member;
       run.creations[member] = (run.creations[member] || 0) + 1;
       board[i] = { ...board[i], power };
@@ -286,5 +380,22 @@ export function play(
     });
     before = run.board;
   } while (matches.length);
+  // A pair challenge should reward planning without waiting for two lucky drops.
+  // Only offer help after all cascades settle. Gifted tiles never count as creations.
+  const pairGoal = stage.goals.find((g) => g.kind === 'pair');
+  if (pairGoal && run.pairs < pairGoal.target && run.moves > 0 && (stage.moves - run.moves) % 8 === 0) {
+    const board = run.board;
+    const existing = board.findIndex((t) => !!t.power);
+    const i = existing < 0 ? Math.floor(n / 2) * n + Math.floor(n / 2) : existing;
+    const j = i % n === n - 1 ? i - 1 : i + 1;
+    const paired = board.some(
+      (t, k) => t.power && [k + 1, k + n].some((l) => adjacent(k, l, n) && board[l].power),
+    );
+    if (!paired) {
+      board[i] = { ...board[i], power: board[i].power ?? 'row' };
+      board[j] = { ...board[j], power: 'column' };
+      waves[waves.length - 1].duet = [i, j];
+    }
+  }
   return waves;
 }

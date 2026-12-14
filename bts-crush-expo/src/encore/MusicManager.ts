@@ -54,7 +54,13 @@ export class MusicManager {
       this.ready = true;
       this.track(this.name);
     }
-    this.play(sounds[key], this.sound);
+    const gain =
+      key === 'tap' || key === 'swap' || key === 'miss'
+        ? 0.4
+        : key === 'combo' || key === 'fall'
+          ? 0.45
+          : 0.72;
+    this.play(sounds[key], this.sound * gain);
   }
   reaction(member: number) {
     const clip = voices[cast[member].id];
