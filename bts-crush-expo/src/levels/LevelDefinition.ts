@@ -26,6 +26,7 @@ export type LevelType =
   | 'score'
   | 'collect'
   | 'jelly'
+  | 'jelly_ice'
   | 'ice'
   | 'crate'
   | 'chain'

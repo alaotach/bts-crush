@@ -12,6 +12,7 @@ export interface GameSettings {
   musicVolume: number;
   sfxEnabled: boolean;
   sfxVolume: number;
+  voiceVolume: number;
   hapticsEnabled: boolean;
   reducedMotion: boolean;
   notificationsEnabled: boolean;
@@ -73,6 +74,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.7,
   sfxEnabled: true,
   sfxVolume: 1.0,
+  voiceVolume: 0.6,
   hapticsEnabled: true,
   reducedMotion: false,
   notificationsEnabled: true,
@@ -96,7 +98,7 @@ function getDefaultSave(): SaveData {
     unlockedLevels: [1],
     levelStars: {},
     settings: { ...DEFAULT_SETTINGS },
-    stats: { ...DEFAULT_STATS },
+    stats: { ...DEFAULT_STATS, memberUsage: {} },
     achievements: {},
     // Daily login bonus tracking - initializing to undefined so we can detect first login
     lastLoginDate: undefined,
@@ -133,7 +135,7 @@ export class SaveManager {
           stats: { ...DEFAULT_STATS, ...(parsed.stats || {}) },
         };
       }
-    } catch (e) {
+    } catch {
       this.data = getDefaultSave();
     }
     this.loaded = true;
@@ -143,7 +145,7 @@ export class SaveManager {
   async save(): Promise<void> {
     try {
       await AsyncStorage.setItem(SAVE_KEY, JSON.stringify(this.data));
-    } catch (e) {
+    } catch {
       // Silently fail — don't crash the game over persistence
     }
   }

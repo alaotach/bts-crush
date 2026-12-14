@@ -1,5 +1,3 @@
-import { Audio } from 'expo-av';
-
 export class AudioController {
   static async playSound(type: 'good' | 'great' | 'amazing' | 'encore' | 'match') {
     // Basic boilerplate for loading and playing audio via Expo AV

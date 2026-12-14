@@ -141,6 +141,7 @@ export class ClubSystem {
           levelsCompleted: 0,
           specialsCreated: 0,
           xpEarned: 0,
+          logins: 0,
         },
         lastActive: Date.now(),
       }],
@@ -203,6 +204,7 @@ export class ClubSystem {
           levelsCompleted: 10,
           specialsCreated: 20,
           xpEarned: 500,
+          logins: 0,
         },
         lastActive: Date.now() - 1000 * 60 * 60, // Active an hour ago
       }],
@@ -235,6 +237,7 @@ export class ClubSystem {
         levelsCompleted: 0,
         specialsCreated: 0,
         xpEarned: 0,
+        logins: 0,
       },
       lastActive: Date.now(),
     };
